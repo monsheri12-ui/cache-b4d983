@@ -1,0 +1,40 @@
+name: Publish static payload
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Download verified payload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/input" "$RUNNER_TEMP/site"
+          gh release download v1 --repo "$GITHUB_REPOSITORY" --pattern "cache-b4d983-payload-20261129.tar" --dir "$RUNNER_TEMP/input"
+          printf '%s  %s\n' 'a643f2173cc29afc99c25e0214b768ae74a2abc8473104068c054a8c07627a9b' "$RUNNER_TEMP/input/cache-b4d983-payload-20261129.tar" | sha256sum --check --strict
+          tar --extract --file "$RUNNER_TEMP/input/cache-b4d983-payload-20261129.tar" --directory "$RUNNER_TEMP/site" --no-same-owner --no-same-permissions
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site
+      - name: Deploy Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
